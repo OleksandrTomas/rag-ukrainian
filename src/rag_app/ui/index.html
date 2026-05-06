@@ -1,0 +1,323 @@
+﻿<!DOCTYPE html>
+<html lang="uk">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Ukrainian RAG Pipeline</title>
+  <style>
+    :root {
+      --bg: #f6f1e8;
+      --panel: rgba(255, 251, 245, 0.88);
+      --ink: #1d2830;
+      --muted: #61707a;
+      --accent: #0f766e;
+      --accent-2: #155e75;
+      --border: rgba(29, 40, 48, 0.12);
+      --success-bg: rgba(22, 163, 74, 0.12);
+      --success-ink: #166534;
+      --error-bg: rgba(220, 38, 38, 0.12);
+      --error-ink: #991b1b;
+      --loading-bg: rgba(15, 118, 110, 0.12);
+      --loading-ink: #115e59;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: "Segoe UI", sans-serif;
+      color: var(--ink);
+      background:
+        radial-gradient(circle at top left, rgba(217, 119, 6, 0.18), transparent 28%),
+        radial-gradient(circle at bottom right, rgba(15, 118, 110, 0.18), transparent 30%),
+        var(--bg);
+      min-height: 100vh;
+    }
+    .wrap {
+      max-width: 960px;
+      margin: 0 auto;
+      padding: 32px 20px 48px;
+    }
+    .hero {
+      margin-bottom: 24px;
+    }
+    .hero h1 {
+      margin: 0 0 10px;
+      font-size: clamp(2rem, 4vw, 3.5rem);
+      line-height: 1;
+    }
+    .hero p {
+      margin: 0;
+      max-width: 760px;
+      color: var(--muted);
+      font-size: 1.05rem;
+    }
+    .panel {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      backdrop-filter: blur(10px);
+      border-radius: 24px;
+      padding: 20px;
+      box-shadow: 0 16px 50px rgba(29, 40, 48, 0.08);
+    }
+    .panel h2 {
+      margin: 0 0 14px;
+      font-size: 1.1rem;
+    }
+    label {
+      display: block;
+      margin-bottom: 8px;
+      font-size: 0.95rem;
+      font-weight: 600;
+    }
+    textarea {
+      width: 100%;
+      min-height: 130px;
+      resize: vertical;
+      border-radius: 16px;
+      border: 1px solid var(--border);
+      padding: 14px 16px;
+      font: inherit;
+      background: rgba(255, 255, 255, 0.9);
+    }
+    .button-row {
+      display: flex;
+      gap: 10px;
+      flex-wrap: wrap;
+      margin-top: 14px;
+    }
+    button {
+      background: linear-gradient(135deg, var(--accent), var(--accent-2));
+      color: white;
+      border: 0;
+      border-radius: 999px;
+      padding: 12px 18px;
+      font: inherit;
+      cursor: pointer;
+    }
+    button:disabled {
+      opacity: 0.7;
+      cursor: progress;
+    }
+    .status-box,
+    .result,
+    .sources {
+      margin-top: 16px;
+      padding: 14px 16px;
+      background: rgba(255, 255, 255, 0.72);
+      border-radius: 16px;
+      border: 1px solid var(--border);
+    }
+    .status-box,
+    .result {
+      white-space: pre-wrap;
+    }
+    .status-box {
+      font-size: 0.95rem;
+    }
+    .status-box.loading {
+      background: var(--loading-bg);
+      color: var(--loading-ink);
+    }
+    .status-box.success {
+      background: var(--success-bg);
+      color: var(--success-ink);
+    }
+    .status-box.error {
+      background: var(--error-bg);
+      color: var(--error-ink);
+    }
+    .sources {
+      color: var(--muted);
+    }
+    .source-list {
+      display: grid;
+      gap: 12px;
+    }
+    .source-card {
+      background: rgba(255, 255, 255, 0.92);
+      border: 1px solid var(--border);
+      border-radius: 18px;
+      padding: 14px;
+    }
+    .source-card h3 {
+      margin: 0 0 8px;
+      font-size: 1rem;
+      color: var(--ink);
+    }
+    .source-meta {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin-bottom: 10px;
+    }
+    .source-pill {
+      padding: 4px 10px;
+      border-radius: 999px;
+      background: rgba(15, 118, 110, 0.1);
+      color: var(--loading-ink);
+      font-size: 0.82rem;
+      border: 1px solid rgba(15, 118, 110, 0.12);
+    }
+    .source-path {
+      margin-bottom: 10px;
+      font-size: 0.86rem;
+      color: var(--muted);
+      word-break: break-word;
+    }
+    .source-snippet {
+      margin: 0;
+      font-size: 0.93rem;
+      color: var(--ink);
+      line-height: 1.45;
+      white-space: pre-wrap;
+    }
+    @media (max-width: 720px) {
+      .wrap {
+        padding: 24px 14px 40px;
+      }
+      .panel {
+        padding: 18px;
+        border-radius: 20px;
+      }
+    }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <section class="hero">
+      <h1>Ukrainian RAG Pipeline</h1>
+      <p>Інтерфейс для запитів до вже проіндексованої бази знань і перегляду знайдених джерел.</p>
+    </section>
+
+    <section class="panel">
+      <h2>Запит до бази знань</h2>
+      <label for="question">Запит користувача</label>
+      <textarea id="question" placeholder="Постав питання до вже проіндексованої бази знань..."></textarea>
+      <div class="button-row">
+        <button id="ask">Надіслати запит</button>
+      </div>
+      <div id="queryStatus" class="status-box">Очікує на запит.</div>
+      <div id="answer" class="result">Тут з'явиться відповідь системи.</div>
+      <div id="sources" class="sources">Джерела будуть показані після успішного запиту.</div>
+    </section>
+  </div>
+
+  <script>
+    const askButton = document.getElementById("ask");
+    const questionInput = document.getElementById("question");
+    const queryStatusBox = document.getElementById("queryStatus");
+    const answerBox = document.getElementById("answer");
+    const sourcesBox = document.getElementById("sources");
+
+    function setStatus(box, type, message) {
+      box.className = `status-box ${type}`.trim();
+      box.textContent = message;
+    }
+
+    function renderSources(payload) {
+      const candidates = payload.candidates || [];
+      if (!candidates.length) {
+        sourcesBox.textContent = "Джерела не знайдено.";
+        return;
+      }
+
+      const cards = candidates.map((candidate, index) => {
+        const metadata = candidate.chunk?.metadata || {};
+        const extra = metadata.extra || {};
+        const pills = [];
+        if (metadata.page !== null && metadata.page !== undefined) {
+          pills.push(`<span class="source-pill">Сторінка ${metadata.page}</span>`);
+        }
+        if (extra.chunk_index !== undefined) {
+          pills.push(`<span class="source-pill">Chunk ${extra.chunk_index}</span>`);
+        }
+        if (candidate.score !== undefined) {
+          pills.push(`<span class="source-pill">Score ${Number(candidate.score).toFixed(3)}</span>`);
+        }
+        const snippet = candidate.chunk?.text || "";
+        const sourcePath = metadata.source_path ? `<div class="source-path">${metadata.source_path}</div>` : "";
+
+        return `
+          <article class="source-card">
+            <h3>${index + 1}. ${metadata.title || "Без назви"}</h3>
+            <div class="source-meta">${pills.join("")}</div>
+            ${sourcePath}
+            <p class="source-snippet">${snippet}</p>
+          </article>
+        `;
+      }).join("");
+
+      sourcesBox.innerHTML = `<div class="source-list">${cards}</div>`;
+    }
+
+    async function fetchJson(url, options = {}, timeoutMs = 90000) {
+      const controller = new AbortController();
+      const timeoutId = setTimeout(() => controller.abort(), timeoutMs);
+
+      try {
+        const response = await fetch(url, { ...options, signal: controller.signal });
+        let payload = null;
+        try {
+          payload = await response.json();
+        } catch (_) {
+          payload = null;
+        }
+        return { response, payload };
+      } finally {
+        clearTimeout(timeoutId);
+      }
+    }
+
+    async function queryKnowledgeBase() {
+      const question = questionInput.value.trim();
+      if (!question) {
+        setStatus(queryStatusBox, "error", "Спочатку введи запит.");
+        answerBox.textContent = "Тут з'явиться відповідь системи.";
+        sourcesBox.textContent = "Джерела будуть показані після успішного запиту.";
+        return;
+      }
+
+      setStatus(queryStatusBox, "loading", "Обробка запиту...");
+      answerBox.textContent = "Очікуємо відповідь моделі...";
+      sourcesBox.textContent = "Пошук релевантних джерел...";
+      askButton.disabled = true;
+
+      try {
+        const { response, payload } = await fetchJson(
+          "/chat/query",
+          {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ question }),
+          },
+          90000
+        );
+
+        if (!response.ok) {
+          setStatus(queryStatusBox, "error", payload?.detail || "Сталася помилка під час запиту.");
+          answerBox.textContent = "Відповідь не отримана.";
+          sourcesBox.textContent = "Джерела не знайдено.";
+          return;
+        }
+
+        answerBox.textContent = payload.answer || "";
+        renderSources(payload);
+        setStatus(queryStatusBox, "success", `Запит успішно оброблено. Знайдено джерел: ${(payload.sources || []).length}.`);
+      } catch (error) {
+        setStatus(
+          queryStatusBox,
+          "error",
+          error.name === "AbortError"
+            ? "Запит перевищив ліміт очікування. Перевір логи сервера."
+            : "Не вдалося отримати відповідь від сервера."
+        );
+        answerBox.textContent = "Відповідь не отримана.";
+        sourcesBox.textContent = "Джерела не знайдено.";
+      } finally {
+        askButton.disabled = false;
+      }
+    }
+
+    askButton.addEventListener("click", queryKnowledgeBase);
+  </script>
+</body>
+</html>
